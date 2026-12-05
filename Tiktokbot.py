@@ -10,7 +10,35 @@ from selenium.webdriver.common.by import By
 
 PROXY_FILE = "proxies.txt"
 CHROME_PATH = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
-USE_HEADLESS = False  # ដាក់ False លើ Windows ដើម្បីកាត់បន្ថយ headless detection និងងាយមើល
+USE_HEADLESS = False
+
+WATCH_RATIO = 0.85
+MIN_WATCH_SECONDS = 25
+MAX_WATCH_SECONDS = 180
+
+DEVICE_PROFILES = [
+    {
+        "name": "Windows Chrome",
+        "is_mobile": False,
+        "width": 1366,
+        "height": 768,
+        "ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    },
+    {
+        "name": "Android Chrome",
+        "is_mobile": True,
+        "width": 412,
+        "height": 915,
+        "ua": "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36",
+    },
+    {
+        "name": "iOS Safari/Chrome",
+        "is_mobile": True,
+        "width": 390,
+        "height": 844,
+        "ua": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0.0.0 Mobile/15E148 Safari/604.1",
+    },
+]
 
 driver_lock = threading.Lock()
 cooldown_lock = threading.Lock()
@@ -105,6 +133,26 @@ chrome.webRequest.onAuthRequired.addListener(
         f.write(background_js.strip())
 
 
+def apply_device_profile(driver, profile):
+    driver.set_window_size(profile["width"], profile["height"])
+    try:
+        driver.execute_cdp_cmd(
+            "Emulation.setDeviceMetricsOverride",
+            {
+                "width": profile["width"],
+                "height": profile["height"],
+                "deviceScaleFactor": 2.5 if profile["is_mobile"] else 1.0,
+                "mobile": profile["is_mobile"],
+            },
+        )
+        driver.execute_cdp_cmd(
+            "Emulation.setTouchEmulationEnabled",
+            {"enabled": profile["is_mobile"]},
+        )
+    except Exception:
+        pass
+
+
 def ensure_video_playing(driver, thread_id):
     try:
         played = driver.execute_script(
@@ -125,9 +173,38 @@ def ensure_video_playing(driver, thread_id):
             """
         )
         if played:
-            print(f"▶️ [Thread {thread_id}] វីដេអូកំពុង play ធម្មតា។")
+            print(f"▶️ [Thread {thread_id}] វីដេអូ YouTube កំពុង play ធម្មតា។")
     except Exception:
         pass
+
+
+def get_video_duration(driver):
+    try:
+        duration = driver.execute_script(
+            """
+            const v = document.querySelector('video');
+            if (!v) return null;
+            const d = v.duration;
+            if (typeof d !== 'number' || !Number.isFinite(d) || d <= 0) return null;
+            return d;
+            """
+        )
+        return float(duration) if duration is not None else None
+    except Exception:
+        return None
+
+
+def compute_watch_time(driver, thread_id):
+    duration = get_video_duration(driver)
+    if duration is None:
+        fallback = random.randint(30, 60)
+        print(f"⏱️ [Thread {thread_id}] រកមិនឃើញ duration ច្បាស់ -> ប្រើ {fallback}s")
+        return fallback
+
+    target = duration * WATCH_RATIO + random.uniform(-5.0, 5.0)
+    clamped = int(max(MIN_WATCH_SECONDS, min(MAX_WATCH_SECONDS, min(duration, target))))
+    print(f"⏱️ [Thread {thread_id}] ប្រវែងវីដេអូ: {duration:.1f}s -> កំណត់មើល {clamped}s")
+    return clamped
 
 
 def human_micro_scroll(driver):
@@ -187,18 +264,29 @@ def penalize_proxy(proxy, cooldown_seconds=900, reason=""):
     print(f"🧊 [Proxy Cooldown] ផ្អាក Proxy {proxy} រយៈពេល {cooldown_seconds} វិនាទី{extra}")
 
 
-def dismiss_login_modal(driver):
+def dismiss_youtube_popups(driver):
+    button_texts = [
+        "Accept all",
+        "Reject all",
+        "I agree",
+        "No thanks",
+        "Dismiss",
+    ]
     try:
-        candidates = driver.find_elements(By.XPATH, "//*[normalize-space(text())='Skip']")
-        for el in candidates:
-            try:
-                if el.is_displayed():
-                    driver.execute_script("arguments[0].click();", el)
-                    print("⏭️ [Modal] បានចុច 'Skip' លើផ្ទាំង Log in to TikTok")
-                    time.sleep(1)
-                    return True
-            except Exception:
-                continue
+        for label in button_texts:
+            candidates = driver.find_elements(
+                By.XPATH,
+                f"//button[normalize-space()='{label}'] | //yt-button-shape//button[normalize-space()='{label}']",
+            )
+            for el in candidates:
+                try:
+                    if el.is_displayed():
+                        driver.execute_script("arguments[0].click();", el)
+                        print(f"⏭️ [YouTube Modal] បានចុច '{label}'")
+                        time.sleep(1)
+                        return True
+                except Exception:
+                    continue
     except Exception:
         pass
     return False
@@ -213,7 +301,14 @@ def is_region_blocked(driver):
         except Exception:
             pass
 
-        if "/hk/about" in current_url or "discontinued operating tiktok" in body_text:
+        block_signals = [
+            "this video is not available in your country",
+            "video unavailable",
+            "not available in your region",
+        ]
+        if any(sig in body_text for sig in block_signals) and len(driver.find_elements(By.TAG_NAME, "video")) == 0:
+            return True
+        if "consent.youtube.com" in current_url and "not available" in body_text:
             return True
         return False
     except Exception:
@@ -259,7 +354,7 @@ def has_page_error(driver):
 def looks_like_captcha(driver):
     try:
         current_url = (driver.current_url or "").lower()
-        url_signals = ["/captcha", "verify", "challenge"]
+        url_signals = ["/sorry", "/captcha", "verify", "challenge"]
         if any(sig in current_url for sig in url_signals):
             return True
 
@@ -271,15 +366,15 @@ def looks_like_captcha(driver):
             pass
 
         strong_text_signals = [
-            "drag the slider",
+            "unusual traffic from your computer network",
+            "confirm you're not a bot",
             "verify to continue",
-            "unusual traffic",
             "too many requests",
         ]
         if any(sig in body_text for sig in strong_text_signals):
             return True
 
-        if len(videos) == 0 and ("captcha verification" in body_text or "security check" in body_text):
+        if len(videos) == 0 and ("captcha" in body_text or "security check" in body_text):
             return True
 
         return False
@@ -287,10 +382,18 @@ def looks_like_captcha(driver):
         return False
 
 
-def is_tiktok_content_loaded(driver):
+def is_youtube_content_loaded(driver):
     try:
+        current_url = (driver.current_url or "").lower()
+        if "youtube.com" not in current_url and "youtu.be" not in current_url and "m.youtube.com" not in current_url:
+            return False
+
         videos = driver.find_elements(By.TAG_NAME, "video")
         if len(videos) > 0:
+            return True
+
+        players = driver.find_elements(By.CSS_SELECTOR, "#movie_player, ytd-player")
+        if len(players) > 0:
             return True
 
         body_text = (driver.find_element(By.TAG_NAME, "body").text or "").strip()
@@ -322,8 +425,8 @@ def pick_next_proxy(file_path=PROXY_FILE, exclude=None):
     return random.choice(eligible)
 
 
-def run_single_attempt(thread_id, video_url, agent, proxy):
-    print(f"🚀 [Thread {thread_id}] ចាប់ផ្តើមលើ Windows ជាមួយ Proxy: {proxy}")
+def run_single_attempt(thread_id, video_url, profile, proxy):
+    print(f"🚀 [Thread {thread_id}] [{profile['name']}] Proxy: {proxy}")
 
     ext_dir = None
     driver = None
@@ -337,7 +440,7 @@ def run_single_attempt(thread_id, video_url, agent, proxy):
         options.add_argument("--disable-blink-features=AutomationControlled")
         options.add_argument("--no-first-run")
         options.add_argument("--no-default-browser-check")
-        options.add_argument(f"user-agent={agent}")
+        options.add_argument(f"user-agent={profile['ua']}")
 
         if p["user"] and p["pass"]:
             ext_dir = tempfile.mkdtemp(prefix=f"proxy_auth_t{thread_id}_")
@@ -350,54 +453,49 @@ def run_single_attempt(thread_id, video_url, agent, proxy):
             options.binary_location = CHROME_PATH
 
         with driver_lock:
-            print(f"🛠️ [Thread {thread_id}] កំពុងបើក Chrome...")
             driver = uc.Chrome(options=options, use_subprocess=True)
+            apply_device_profile(driver, profile)
             time.sleep(random.uniform(3.5, 5.5))
 
         driver.set_page_load_timeout(45)
         try:
             driver.get(video_url)
         except Exception as nav_err:
-            print(f"⏳ [Thread {thread_id}] ការ load យឺតបន្តិច ({nav_err}) កំពុងពិនិត្យមើលទំព័រ...")
+            print(f"⏳ [Thread {thread_id}] load យឺត ({nav_err})...")
 
-        # រង់ចាំឱ្យ content load បន្តិចម្តងៗរហូតដល់ ~12s
-        for _ in range(4):
-            time.sleep(3)
+        for _ in range(5):
+            time.sleep(2.5)
             if has_page_error(driver) or looks_like_captcha(driver) or is_region_blocked(driver):
                 break
-            if is_tiktok_content_loaded(driver):
+            if is_youtube_content_loaded(driver) and get_video_duration(driver) is not None:
                 break
 
         if is_region_blocked(driver):
-            print(f"🌍 [Thread {thread_id}] Proxy {proxy} ជាប់ Region Blocked (មិនគាំទ្រ TikTok)!")
             penalize_proxy(proxy, cooldown_seconds=3600, reason="Region Blocked")
             return "retry"
 
         if has_page_error(driver):
-            print(f"🚫 [Thread {thread_id}] ទំព័រ Error លើ Proxy {proxy}!")
             penalize_proxy(proxy, cooldown_seconds=600, reason="Page Error")
             return "retry"
 
         if looks_like_captcha(driver):
-            print(f"🛑 [Thread {thread_id}] ជួប CAPTCHA លើ Proxy {proxy}!")
             penalize_proxy(proxy, cooldown_seconds=900, reason="CAPTCHA")
             return "retry"
 
-        dismiss_login_modal(driver)
+        dismiss_youtube_popups(driver)
         ensure_video_playing(driver, thread_id)
         human_micro_scroll(driver)
 
         time.sleep(2)
-        dismiss_login_modal(driver)
+        dismiss_youtube_popups(driver)
         time.sleep(1)
 
-        if not is_tiktok_content_loaded(driver):
-            print(f"⏳ [Thread {thread_id}] ទំព័រមិនទាន់ load content ពេញលេញលើ Proxy {proxy}!")
+        if not is_youtube_content_loaded(driver):
             penalize_proxy(proxy, cooldown_seconds=300, reason="Incomplete Load")
             return "retry"
 
-        watch_time = random.randint(30, 60)
-        print(f"🎵 [Thread {thread_id}] កំពុងមើលវីដេអូ រង់ចាំ {watch_time} វិនាទី...")
+        watch_time = compute_watch_time(driver, thread_id)
+        print(f"📺 [Thread {thread_id}] មើល {watch_time}s...")
 
         elapsed = 0
         step = 5
@@ -417,17 +515,17 @@ def run_single_attempt(thread_id, video_url, agent, proxy):
                 penalize_proxy(proxy, cooldown_seconds=900, reason="Mid-watch CAPTCHA")
                 return "retry"
 
-            dismiss_login_modal(driver)
+            dismiss_youtube_popups(driver)
             if elapsed % 10 == 0:
                 ensure_video_playing(driver, thread_id)
             if elapsed % 15 == 0:
                 human_micro_scroll(driver)
 
-        print(f"✅ [Thread {thread_id}] បញ្ចប់ការមើលដោយជោគជ័យជាមួយ Proxy {proxy}!")
+        print(f"✅ [Thread {thread_id}] រួចរាល់ជាមួយ Proxy {proxy}!")
         return "success"
 
     except Exception as e:
-        print(f"⚠️ [Thread {thread_id}] មានបញ្ហា៖ {e}")
+        print(f"⚠️ [Thread {thread_id}] {e}")
         penalize_proxy(proxy, cooldown_seconds=300, reason="Exception/Timeout")
         return "retry"
 
@@ -435,17 +533,16 @@ def run_single_attempt(thread_id, video_url, agent, proxy):
         cleanup_temp_artifacts(driver=driver, ext_dir=ext_dir)
 
 
-def worker_slot(thread_id, video_url, agent, initial_proxy, max_retries=2):
+def worker_slot(thread_id, video_url, profile, initial_proxy, max_retries=2):
     tried_proxies = set()
     current_proxy = initial_proxy
 
     for attempt in range(max_retries + 1):
         if not current_proxy:
-            print(f"⚠️ [Thread {thread_id}] គ្មាន Proxy ថ្មីសម្រាប់សាកបន្តទេ។")
             return
 
         tried_proxies.add(current_proxy)
-        status = run_single_attempt(thread_id, video_url, agent, current_proxy)
+        status = run_single_attempt(thread_id, video_url, profile, current_proxy)
 
         if status == "success":
             return
@@ -453,30 +550,23 @@ def worker_slot(thread_id, video_url, agent, initial_proxy, max_retries=2):
         if attempt < max_retries:
             next_proxy = pick_next_proxy(PROXY_FILE, exclude=tried_proxies)
             if next_proxy:
-                print(f"🔁 [Thread {thread_id}] សាកល្បង Proxy ថ្មី ({next_proxy}) ជំនួស...")
                 current_proxy = next_proxy
                 time.sleep(random.uniform(3, 6))
             else:
-                print(f"ℹ️ [Thread {thread_id}] អស់ Proxy ទំនេរក្នុងជុំនេះហើយ។")
                 return
 
 
 if __name__ == "__main__":
-    target_video = "https://www.tiktok.com/@tv_ai0/video/7713557844703956232?is_from_webapp=1&sender_device=pc"
-    total_threads = 3  # ស្ថិរភាពជាង 4 លើ Chrome 158 + វីដេអូ TikTok
+    target_video = "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+    total_threads = 3
     round_count = 1
     backoff_delay = 10
 
-    user_agents_pool = [
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36",
-    ]
-
     while True:
-        print(f"\n⚡🔄⚡ ================== ជុំទី {round_count} (Windows) ================== ⚡🔄⚡")
+        print(f"\n⚡🔄⚡ ================== ជុំទី {round_count} ================== ⚡🔄⚡")
 
         if not os.path.exists(PROXY_FILE):
-            print(f"❌ រកមិនឃើញ file '{PROXY_FILE}' ទេ! រង់ចាំ ៣០ វិនាទី...")
+            print(f"❌ រកមិនឃើញ file '{PROXY_FILE}' ទេ!")
             time.sleep(30)
             continue
 
@@ -489,13 +579,12 @@ if __name__ == "__main__":
                 used_in_init.add(p)
 
         if initial_proxies:
-            print(f"🎯 ចាប់ផ្តើមជុំជាមួយ {len(initial_proxies)} Proxies: {initial_proxies}")
             threads_list = []
-
             for i, proxy in enumerate(initial_proxies):
+                profile = DEVICE_PROFILES[(round_count + i) % len(DEVICE_PROFILES)]
                 t = threading.Thread(
                     target=worker_slot,
-                    args=(i + 1, target_video, user_agents_pool[i % len(user_agents_pool)], proxy, 2),
+                    args=(i + 1, target_video, profile, proxy, 2),
                 )
                 threads_list.append(t)
                 t.start()
@@ -507,14 +596,11 @@ if __name__ == "__main__":
             still_available = pick_next_proxy(PROXY_FILE, exclude=set())
             if not still_available:
                 backoff_delay = min(backoff_delay * 2, 180)
-                print(f"⏳ Proxy ជាប់ច្រើន — សម្រាក {backoff_delay} វិនាទី...")
                 time.sleep(backoff_delay)
             else:
                 backoff_delay = 10
-                print("⏳ សម្រាក ១០ វិនាទី មុនជុំបន្ទាប់...")
                 time.sleep(10)
 
             round_count += 1
         else:
-            print("⏳ គ្មាន Proxy ទំនេរទេ — រង់ចាំ ៣០ វិនាទី...")
             time.sleep(30)

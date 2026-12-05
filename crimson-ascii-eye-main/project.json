@@ -1,0 +1,111 @@
+{
+  "contentrating": "Everyone",
+  "description": "Ultra-detailed 2K/4K Interactive 3D Spherical Gothic Crimson ASCII Eye.\nFull-screen seamless ASCII field tracking your mouse cursor in real time with spring-damping inertia, micro-saccades, muscular pupil constriction, crisp almond eyelids, natural slow blinking, and optional audio-reactive glitch pulses.\n\nCustomizations:\n- Accent / Iris Color\n- ASCII Detail Density (180-400 cols, up to 64,000 live symbols for 2K/4K)\n- Eye Size / Scale\n- Mouse Sensitivity\n- Auto Blink, Blink Speed & Blink Interval\n- Audio Reactive Glitch\n- Subtle Code Backdrop",
+  "file": "index.html",
+  "general": {
+    "properties": {
+      "schemecolor": {
+        "order": 0,
+        "text": "ui_browse_properties_scheme_color",
+        "type": "color",
+        "value": "0.52 0.06 0.08"
+      },
+      "accentcolor": {
+        "order": 1,
+        "text": "Accent / Iris Color",
+        "type": "color",
+        "value": "0.62 0.08 0.10"
+      },
+      "asciidetail": {
+        "fraction": false,
+        "max": 400,
+        "min": 180,
+        "order": 2,
+        "step": 20,
+        "text": "ASCII Detail (2K/4K: 300-400)",
+        "type": "slider",
+        "value": 300
+      },
+      "eyesize": {
+        "fraction": true,
+        "max": 1.15,
+        "min": 0.45,
+        "order": 3,
+        "precision": 2,
+        "step": 0.05,
+        "text": "Eye Size",
+        "type": "slider",
+        "value": 0.72
+      },
+      "mousesensitivity": {
+        "fraction": true,
+        "max": 1.6,
+        "min": 0.2,
+        "order": 4,
+        "precision": 2,
+        "step": 0.05,
+        "text": "Mouse Sensitivity",
+        "type": "slider",
+        "value": 1.0
+      },
+      "autoblink": {
+        "order": 5,
+        "text": "Auto Blink",
+        "type": "bool",
+        "value": true
+      },
+      "blinkspeed": {
+        "fraction": true,
+        "max": 2.0,
+        "min": 0.2,
+        "order": 6,
+        "precision": 2,
+        "step": 0.05,
+        "text": "Blink Speed (Lower = Slower)",
+        "type": "slider",
+        "value": 0.55
+      },
+      "blinkinterval": {
+        "fraction": true,
+        "max": 20.0,
+        "min": 2.0,
+        "order": 7,
+        "precision": 1,
+        "step": 0.5,
+        "text": "Blink Interval (Seconds)",
+        "type": "slider",
+        "value": 8.0
+      },
+      "audioreactive": {
+        "order": 8,
+        "text": "Audio Reactive Glitch",
+        "type": "bool",
+        "value": true
+      },
+      "showcodebg": {
+        "order": 9,
+        "text": "Subtle Code Backdrop",
+        "type": "bool",
+        "value": false
+      },
+      "antiflicker": {
+        "order": 10,
+        "text": "Soft / No-Flicker Mode (Eye-Friendly)",
+        "type": "bool",
+        "value": false
+      }
+    },
+    "supportsaudioprocessing": true
+  },
+  "preview": "preview.jpg",
+  "supportsaudioprocessing": true,
+  "tags": [
+    "Abstract",
+    "Sci-Fi",
+    "Technology"
+  ],
+  "title": "Crimson ASCII Eye [2K/4K] — Interactive 3D Mouse Tracking",
+  "type": "Web",
+  "version": 3,
+  "visibility": "public"
+}

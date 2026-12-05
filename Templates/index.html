@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>Crimson Eye TikTok Bot Dashboard</title>
+  <title>TikTok Bot</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Khmer:wght@400;600;700&display=swap" rel="stylesheet">
   <style>
@@ -12,8 +12,8 @@
       --bg: #07040a;
       --fg: #f5e8d3;
       --muted: #cbb99d;
-      --glass: rgba(18, 10, 14, 0.72);
-      --glass-strong: rgba(14, 8, 12, 0.85);
+      --glass: rgba(18, 10, 14, 0.38);
+      --glass-strong: rgba(14, 8, 12, 0.58);
       --border: rgba(240, 208, 120, 0.28);
       --gold: #f0d078;
       --accent: #d92b3a;
@@ -61,7 +61,7 @@
       inset: 0;
       pointer-events: none;
       background:
-        radial-gradient(ellipse at 50% 50%, rgba(7, 4, 10, 0.25) 35%, rgba(7, 4, 10, 0.78) 100%),
+        radial-gradient(ellipse at 50% 50%, rgba(7, 4, 10, 0.08) 35%, rgba(7, 4, 10, 0.55) 100%),
         repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.08) 0 1px, transparent 1px 5px);
     }
 
@@ -86,8 +86,6 @@
       flex-wrap: wrap;
       gap: 12px;
       background: var(--glass);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
       border: 1px solid var(--border);
       border-radius: 14px;
       padding: 14px 20px;
@@ -135,8 +133,6 @@
 
     .stat-card {
       background: var(--glass);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
       border: 1px solid var(--border);
       border-radius: 12px;
       padding: 14px 18px;
@@ -169,8 +165,6 @@
 
     .panel {
       background: var(--glass);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
       border: 1px solid var(--border);
       border-radius: 14px;
       padding: 18px 20px;
@@ -339,6 +333,55 @@
       color: var(--muted);
       opacity: 0.75;
     }
+
+    @keyframes rainbowText {
+      0%   { background-position: 0% 50%; }
+      50%  { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+
+    .app-shell h1,
+    .app-shell h2,
+    .app-shell p,
+    .app-shell label,
+    .app-shell .stat-label,
+    .app-shell .stat-value,
+    .app-shell .badge,
+    .app-shell .btn,
+    .app-shell .url-text,
+    .app-shell .btn-remove,
+    .app-shell .toast,
+    .app-shell .bg-hint,
+    .app-shell .log-box,
+    .app-shell textarea,
+    .app-shell input {
+      background-image: linear-gradient(
+        90deg,
+        #ff3b30,
+        #ff9500,
+        #ffcc00,
+        #34c759,
+        #00c7be,
+        #0a84ff,
+        #bf5af2,
+        #ff3b30
+      );
+      background-size: 300% 100%;
+      background-clip: text;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      animation: rainbowText 5s linear infinite;
+    }
+
+    .app-shell textarea::placeholder,
+    .app-shell input::placeholder {
+      -webkit-text-fill-color: transparent;
+      background-image: linear-gradient(90deg, #ff6b6b, #ffd93d, #6bcb77, #4d96ff, #b56cff);
+      background-size: 200% 100%;
+      background-clip: text;
+      -webkit-background-clip: text;
+      animation: rainbowText 5s linear infinite;
+    }
   </style>
 </head>
 <body>
@@ -351,8 +394,8 @@
   <div class="app-shell">
     <header>
       <div class="title-box">
-        <h1>🎄 TikTok Automation Dashboard</h1>
-        <p>គ្រប់គ្រង Target TikTok Links និងដំណើរការ Bot លើផ្ទៃខាងក្រោយ Crimson Eye</p>
+        <h1>$$ TikTok Automation Dashboard $$</h1>
+        <p>TikTok Automation bot boost views and engagement by @BenSmosSne</p>
       </div>
       <span id="statusBadge" class="badge stopped">បានផ្អាក (Stopped)</span>
     </header>
@@ -374,8 +417,8 @@
 
     <div class="main-grid">
       <div class="panel">
-        <h2>🎯 កំណត់ Target TikTok Links</h2>
-        <textarea id="urlInput" placeholder="បិទភ្ជាប់ Link TikTok នៅទីនេះ (អាចដាក់ច្រើន Link ដោយចុះបន្ទាត់ថ្មី)...&#10;https://www.tiktok.com/@user/video/123456789"></textarea>
+        <h2>🎯 កំណត់ Target YouTube Links</h2>
+        <textarea id="urlInput" placeholder="បិទភ្ជាប់ Link YouTube នៅទីនេះ (អាចដាក់ច្រើន Link ដោយចុះបន្ទាត់ថ្មី)...&#10;https://www.youtube.com/watch?v=dQw4w9WgXcQ"></textarea>
         <div style="margin-top: 10px; display: flex; gap: 8px;">
           <button class="btn btn-primary" onclick="addUrls()">+ បន្ថែម Link</button>
         </div>
@@ -399,7 +442,7 @@
       </div>
     </div>
 
-    <div class="bg-hint">ផ្ទៃខាងក្រោយ Crimson ASCII Eye អាចតាមដានទីតាំងកណ្ដុររបស់អ្នក</div>
+    <div class="bg-hint">@BenSmosSne</div>
   </div>
 
   <!-- Disable the previous Pixel Christmas background animation. -->

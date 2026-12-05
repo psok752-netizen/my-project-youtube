@@ -17,7 +17,7 @@ bot_state = {
     "round": 0,
     "total_threads": 3,
     "target_urls": [
-        "https://www.tiktok.com/@tv_ai0/video/7713557844703956232?is_from_webapp=1&sender_device=pc"
+        "https://youtu.be/-pBgqGwGppM?si=oSw6n6KFIZj12Kvc"
     ],
     "url_index": 0,
     "logs": deque(maxlen=150),
