@@ -264,6 +264,39 @@ def penalize_proxy(proxy, cooldown_seconds=900, reason=""):
     print(f"🧊 [Proxy Cooldown] ផ្អាក Proxy {proxy} រយៈពេល {cooldown_seconds} វិនាទី{extra}")
 
 
+def skip_youtube_ads(driver, thread_id):
+    """រកមើល និងចុចប៊ូតុង Skip Ad របស់ YouTube បើមាន"""
+    selectors = [
+        "button.ytp-skip-ad-button",
+        "button.ytp-ad-skip-button",
+        "button.ytp-ad-skip-button-modern",
+        ".ytp-ad-skip-button-container button",
+    ]
+    try:
+        for css in selectors:
+            buttons = driver.find_elements(By.CSS_SELECTOR, css)
+            for btn in buttons:
+                if btn.is_displayed() and btn.is_enabled():
+                    driver.execute_script("arguments[0].click();", btn)
+                    print(f"⏭️ [Thread {thread_id}] បានចុច Skip Ad លើ YouTube!")
+                    time.sleep(1)
+                    return True
+
+        xpath_btns = driver.find_elements(
+            By.XPATH,
+            "//button[contains(translate(., 'SKIP', 'skip'), 'skip') and contains(@class, 'ytp')]",
+        )
+        for btn in xpath_btns:
+            if btn.is_displayed() and btn.is_enabled():
+                driver.execute_script("arguments[0].click();", btn)
+                print(f"⏭️ [Thread {thread_id}] បានចុច Skip Ad (XPath)!")
+                time.sleep(1)
+                return True
+    except Exception:
+        pass
+    return False
+
+
 def dismiss_youtube_popups(driver):
     button_texts = [
         "Accept all",
@@ -482,11 +515,13 @@ def run_single_attempt(thread_id, video_url, profile, proxy):
             penalize_proxy(proxy, cooldown_seconds=900, reason="CAPTCHA")
             return "retry"
 
+        skip_youtube_ads(driver, thread_id)
         dismiss_youtube_popups(driver)
         ensure_video_playing(driver, thread_id)
         human_micro_scroll(driver)
 
         time.sleep(2)
+        skip_youtube_ads(driver, thread_id)
         dismiss_youtube_popups(driver)
         time.sleep(1)
 
@@ -515,6 +550,7 @@ def run_single_attempt(thread_id, video_url, profile, proxy):
                 penalize_proxy(proxy, cooldown_seconds=900, reason="Mid-watch CAPTCHA")
                 return "retry"
 
+            skip_youtube_ads(driver, thread_id)
             dismiss_youtube_popups(driver)
             if elapsed % 10 == 0:
                 ensure_video_playing(driver, thread_id)
@@ -557,7 +593,7 @@ def worker_slot(thread_id, video_url, profile, initial_proxy, max_retries=2):
 
 
 if __name__ == "__main__":
-    target_video = "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+    target_video = "https://youtu.be/-pBgqGwGppM?si=oSw6n6KFIZj12Kvc"
     total_threads = 3
     round_count = 1
     backoff_delay = 10
